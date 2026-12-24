@@ -1,0 +1,24 @@
+name: Hardhat contract tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract Hardhat project
+        run: unzip -q SpideyScape_Hardhat.zip -d hardhat-project
+      - name: Install pinned dependencies
+        working-directory: hardhat-project
+        run: npm install --no-audit --no-fund
+      - name: Compile and test locally
+        working-directory: hardhat-project
+        run: npm run compile && npm test

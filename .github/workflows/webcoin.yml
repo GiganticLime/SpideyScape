@@ -1,0 +1,31 @@
+name: WebCoin preview
+on:
+  workflow_dispatch:
+  push:
+    paths: ['WebCoin_Preview.zip', '.github/workflows/webcoin.yml']
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: unzip -q WebCoin_Preview.zip -d preview
+      - name: Compile, test and deploy to the temporary Hardhat chain
+        working-directory: preview
+        run: |
+          npm install --no-audit --no-fund
+          npm run compile
+          npm test
+          npx hardhat run scripts/webcoin.js
+          node --check web/shop.js
+          node --check scripts/install-shop.js
+          echo '<body></body>' > index.html
+          node scripts/install-shop.js . 0x1111111111111111111111111111111111111111
+          grep -q 'window.wbcAddress' index.html
