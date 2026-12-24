@@ -29,7 +29,7 @@ public class Swinging : MonoBehaviour
     {
         // Horizontal movement
         float moveInput = Input.GetAxis("Horizontal");
-        body.velocity = new Vector2(moveInput * speed, body.velocity.y);
+        body.linearVelocity = new Vector2(moveInput * speed, body.linearVelocity.y);
 
         // Flip sprite based on movement direction
         if (moveInput != 0)
@@ -38,7 +38,7 @@ public class Swinging : MonoBehaviour
         // Jump input
         if (Input.GetKeyDown(KeyCode.W) && IsGrounded())
         {
-            body.velocity = new Vector2(body.velocity.x, jumpForce);
+            body.linearVelocity = new Vector2(body.linearVelocity.x, jumpForce);
             if (jumpSound != null && audioSource != null)
             {
                 audioSource.PlayOneShot(jumpSound);
