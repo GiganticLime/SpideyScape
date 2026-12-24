@@ -33,7 +33,7 @@ public class PlayControls : MonoBehaviour
         if (isMovingLeft) moveInput = -1f;
         if (isMovingRight) moveInput = 1f;
 
-        body.velocity = new Vector2(moveInput * speed, body.velocity.y);
+        body.linearVelocity = new Vector2(moveInput * speed, body.linearVelocity.y);
 
         // Flip sprite based on movement direction
         if (moveInput != 0)
@@ -88,7 +88,7 @@ public class PlayControls : MonoBehaviour
     {
         if (IsGrounded())  // Only jump if grounded
         {
-            body.velocity = new Vector2(body.velocity.x, jumpForce);  // Apply jump force
+            body.linearVelocity = new Vector2(body.linearVelocity.x, jumpForce);  // Apply jump force
             if (jumpSound != null && audioSource != null)
             {
                 audioSource.PlayOneShot(jumpSound);  // Play jump sound

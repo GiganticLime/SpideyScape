@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WebCoin | Shop preview</title>
+<style>body{background:#181731;color:white;font:16px system-ui;margin:12vh auto;padding:20px;max-width:560px}button{cursor:pointer;background:#ffb4cf;border:none;padding:12px;border-radius:10px;font-weight:bold}p{line-height:1.6}</style>
+<h1>WebCoin shop preview</h1><p>Simulate four level wins, collect WBC and equip a trail. This demo uses local points. No wallet or network is needed.</p>
+<button id="win">Complete level 1</button> <button onclick="location.reload()">Reset demo</button>
+<p id="effect">No trail equipped</p><canvas width="320" height="70"></canvas>
+<script>window.wbcDemo=true</script><script>(()=>{
+const demo=!!window.wbcDemo,addr=window.wbcAddress;
+const root=document.createElement("div");document.body.append(root);
+const ui=root.attachShadow({mode:"open"});
+ui.innerHTML='<style>:host{position:fixed;z-index:100000;left:12px;top:12px;font:14px system-ui;color:#fff}section{background:#272447;padding:15px;border:1px solid #685d91;border-radius:15px;max-height:70vh;overflow:auto;width:min(300px,80vw);box-shadow:0 10px 30px #0004}button{cursor:pointer;border:0;border-radius:9px;background:#ffb6d1;color:#271a37;font:bold 13px system-ui;padding:9px;margin:3px}button:disabled{opacity:.5;cursor:default}h3{margin:10px 0 4px}a{color:#9deaff}p{margin:7px 0;overflow-wrap:anywhere}small{color:#d0caef}</style><button id="toggle">WebCoin shop</button><section hidden><small id="mode"></small><h3 id="balance"></h3><div id="controls"></div><p id="status" role="status"></p><h3>Activity on this browser</h3><div id="history"></div></section>';
+const q=s=>ui.querySelector(s),status=s=>q("#status").textContent=s;
+let account="",coin,provider,busy=false,progress=0,cleared=0,claimed=0,balance=0,owned=[false,false,false],history=[],referee=false;
+const prices=[10,15,20],names=["Rose trail","Gold trail","Neon trail"];
+window.webCoinItem=0;
+const key=()=>["wbc",addr,account].join(":");
+function save(){if(!demo)try{localStorage.setItem(key(),JSON.stringify({progress,history,item:window.webCoinItem}))}catch{}}
+function render(){
+ q("#mode").textContent=demo?"DEMO • local points":account?"SEPOLIA • "+account.slice(0,6)+"…"+account.slice(-4):"SEPOLIA";
+ q("#balance").textContent=balance+" WBC";q("#toggle").textContent="Shop · "+balance+" WBC";
+ let c=q("#controls");c.replaceChildren();
+ function button(label,action,blocked=false){let b=document.createElement("button");b.textContent=label;b.disabled=busy||blocked;b.onclick=async()=>{if(busy)return;busy=true;render();try{await action()}catch(e){status(e.shortMessage||e.message||"Cancelled")}finally{busy=false;render()}};c.append(b)}
+ if(!demo&&!account)button("Connect test wallet",connect);
+ else{
+ if(!demo)button("Refresh",sync);
+ if(claimed<4){let level=claimed+1;button("Claim L"+level+" · +"+level*10+" WBC",()=>send("Reward L"+level,"claimLevel",level),level>cleared);}
+ names.forEach((name,i)=>{let id=i+1;button(owned[i]?(window.webCoinItem===id?"Remove ":"Equip ")+name:name+" · "+prices[i]+" WBC",()=>{if(owned[i]){window.webCoinItem=window.webCoinItem===id?0:id;save()}else return send(name,"buy",id)},!owned[i]&&balance<prices[i])});
+ if(referee)button("Confirm player progress",async()=>{const player=prompt("Player wallet address");if(!player)return;const n=Number(prompt("Highest level personally verified (1–4)"));if(!ethers.isAddress(player)||![1,2,3,4].includes(n))throw Error("Invalid player or level");if(confirm("Confirm level "+n+" for "+player+" on Sepolia?"))await send("Confirm L"+n,"confirm",player,n)});
+ }
+ let h=q("#history");h.replaceChildren();for(let row of history.slice(0,12)){let p=document.createElement("p");p.textContent=row.label+" · "+row.state+" ";if(/^0x[a-f0-9]{64}$/i.test(row.hash)){let a=document.createElement("a");a.href="https://sepolia.etherscan.io/tx/"+row.hash;a.textContent="Receipt ↗";a.target="_blank";a.rel="noopener";p.append(a)}h.append(p)}
+}
+async function check(){if(await ethereum.request({method:"eth_chainId"})!=="0xaa36a7"||(await ethereum.request({method:"eth_accounts"}))[0]?.toLowerCase()!==account.toLowerCase())throw Error("Wallet changed. Reconnect on Sepolia.")}
+async function connect(){
+ if(!window.ethereum)throw Error("MetaMask is required");
+ if(!window.ethers||!ethers.isAddress(addr))throw Error("WebCoin deployment address required");
+ await ethereum.request({method:"eth_requestAccounts"});await ethereum.request({method:"wallet_switchEthereumChain",params:[{chainId:"0xaa36a7"}]});
+ provider=new ethers.BrowserProvider(ethereum);let signer=await provider.getSigner();
+ if(await provider.getCode(addr)==="0x")throw Error("No WebCoin contract at this address");
+ coin=new ethers.Contract(addr,["function balanceOf(address) view returns(uint256)","function referee() view returns(address)","function cleared(address) view returns(uint8)","function claimed(address) view returns(uint8)","function owns(address,uint8) view returns(bool)","function claimLevel(uint8)","function buy(uint8)","function confirm(address,uint8)","function symbol() view returns(string)"],signer);
+ if(await coin.symbol()!=="WBC")throw Error("Unexpected contract");
+ account=await signer.getAddress();let saved={};try{saved=JSON.parse(localStorage.getItem(key())||"{}")}catch{}
+ history=saved.history||[];progress=saved.progress||0;await sync();if(owned[saved.item-1])window.webCoinItem=saved.item;
+}
+async function sync(){
+ await check();let data=await Promise.all([coin.balanceOf(account),coin.cleared(account),coin.claimed(account),coin.referee(),...[1,2,3].map(i=>coin.owns(account,i))]);await check();
+ balance=Number(data[0]);cleared=Number(data[1]);claimed=Number(data[2]);referee=data[3]===account;owned=data.slice(4);
+ for(const row of history.filter(x=>x.state==="pending")){const receipt=await provider.getTransactionReceipt(row.hash);if(receipt)row.state=receipt.status?"confirmed":"failed"}
+ save();status("Confirmed through level "+cleared+". "+(progress>cleared?"Awaiting referee confirmation.":""));
+}
+async function send(label,method,...args){
+ if(demo){let i=args[0];if(method==="claimLevel"){if(i!==claimed+1||i>cleared)return;claimed=i;balance+=i*10}else{if(owned[i-1]||balance<prices[i-1])return;balance-=prices[i-1];owned[i-1]=true}history.unshift({label,state:"demo"});status("Demo balance updated.");return}
+ await check();status("Review the Sepolia request in MetaMask.");let tx=await coin[method](...args);let row={label,hash:tx.hash,state:"pending"};history.unshift(row);save();render();status("Waiting for Sepolia…");
+ try{let r=await tx.wait(1,90000);row.state=r.status?"confirmed":"failed"}catch(e){if(e.receipt)row.state="failed";throw e}finally{save();await sync()}
+}
+q("#toggle").onclick=()=>{q("section").hidden=!q("section").hidden};
+window.webCoinClear=n=>{if(n<1||n>4)return;progress=Math.max(progress,n);if(demo)cleared=progress;save();status(demo?"Reward unlocked":account?"Level cleared. Refresh after referee confirmation.":"Connect a test wallet for rewards.");render()};
+if(!demo&&window.ethereum){for(const event of ["accountsChanged","chainChanged"])ethereum.on(event,()=>{if(account){account="";history=[];balance=0;owned=[false,false,false];referee=false;window.webCoinItem=0;status("Reconnect to refresh.");render()}})}
+render();
+})();
+</script>
+<script>
+let n=0;document.querySelector('#win').onclick=function(){window.webCoinClear(++n);this.textContent=n===4?'All levels complete':'Complete level '+(n+1);this.disabled=n===4};
+let ctx=document.querySelector('canvas').getContext('2d');function draw(t){let i=window.webCoinItem||0;document.querySelector('#effect').textContent=['No trail equipped','Rose trail','Gold trail','Neon trail'][i];ctx.clearRect(0,0,320,70);ctx.fillStyle=['white','#ff6baf','#ffcc42','#42faff'][i];for(let j=i?28:0;j>=0;j--){ctx.globalAlpha=1-j/30;ctx.beginPath();ctx.arc(100+((t/10)%205)-j*3,35+18*Math.sin(t/320-j/9),8-j/4,0,7);ctx.fill()}requestAnimationFrame(draw)}requestAnimationFrame(draw);
+</script></html>

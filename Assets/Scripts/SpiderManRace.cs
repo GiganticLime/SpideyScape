@@ -24,9 +24,9 @@ public class SpiderManRace : MonoBehaviour
         isGrounded = IsGrounded();
 
         // If grounded, apply jump force automatically
-        if (isGrounded && rb.velocity.y == 0)  // Only jump when vertical velocity is zero (not already in the air)
+        if (isGrounded && rb.linearVelocity.y == 0)  // Only jump when vertical velocity is zero (not already in the air)
         {
-            rb.velocity = new Vector2(rb.velocity.x, jumpForce);  // Apply vertical jump force
+            rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);  // Apply vertical jump force
         }
     }
 
