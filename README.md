@@ -42,3 +42,7 @@ Six tests cover the ERC-721 interface, mint, duplicate rejection, multiple walle
 
 ## Play and verify
 Use the original live game URL, connect a test wallet on Sepolia, play all four levels, claim the NFT at the finale, and inspect the Etherscan transaction. A fresh wallet needs test ETH for gas. The original token ID 1 was minted to the listed team wallet. The achievement is gated by Unity UI, not an on-chain gameplay proof.
+
+
+## Automated test evidence
+GitHub Actions run #1 succeeded on 24 December 2026. Hardhat compiled 13 Solidity files successfully (Paris EVM target), and all six tests passed (665 ms). [View the successful compile and test log](https://github.com/dortmesh-12/SpideyScape/actions/runs/51557055140/job/159342743007#step:6:25). These tests ran on a simulated local blockchain in CI, not on the existing Sepolia deployment.
